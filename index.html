@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#080d20">
+<title>Galaxy Attack</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{color-scheme:dark;--cyan:#62e7ff;--panel:#111d39;--line:#344b79}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:#080d20;color:#fff;font-family:system-ui,-apple-system,Segoe UI,sans-serif;overscroll-behavior:none}
+body{padding:max(9px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom));display:flex;justify-content:center}
+.app{width:min(100%,560px);display:flex;flex-direction:column;gap:10px}
+header{display:flex;justify-content:space-between;align-items:center;padding:3px 2px}
+.brand{font-weight:950;letter-spacing:1.5px;color:var(--cyan);font-size:15px}
+.stats{font-size:12px;color:#cbd8f5;text-align:right}.stats b{color:#fff;font-variant-numeric:tabular-nums}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+nav button{padding:10px 4px;font-size:12px;border-radius:11px;background:#111d39}
+nav button.active{border-color:#65eaff;background:#1a4564;color:#fff}
+.panel{display:none;border:1px solid var(--line);border-radius:15px;padding:12px;background:linear-gradient(145deg,#132344,#0b142a)}
+.panel.active{display:block}
+.panel h2{margin:0 0 8px;font-size:19px;color:#8cecff}
+.muted{color:#9db0d3;font-size:12px;line-height:1.45}
+.stage{position:relative;border:1px solid var(--line);border-radius:17px;overflow:hidden;background:#080d20;box-shadow:0 12px 35px #0007}
+canvas{display:block;width:100%;height:auto;aspect-ratio:3/4;touch-action:none}
+.overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;background:#080d20df}
+.overlay h1{font-size:clamp(24px,7vw,36px);letter-spacing:2px;margin:6px 0;color:var(--cyan)}
+.overlay p{max-width:300px;color:#d4def5;font-size:13px;line-height:1.5;margin:6px 0 15px}
+button{border:1px solid #5874a6;background:linear-gradient(180deg,#294777,#172b50);color:white;border-radius:12px;padding:11px 13px;font:700 13px system-ui;cursor:pointer;touch-action:manipulation}
+button:active{transform:scale(.98);filter:brightness(1.15)}
+button:disabled{opacity:.42;filter:grayscale(.7)}
+.primary{background:linear-gradient(180deg,#1d9fbd,#176080);border-color:#6beaff;min-width:175px}
+.controls{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:8px}
+.controls button{font-size:20px;min-height:53px;padding:8px}
+#fire{font-size:14px;letter-spacing:1px;background:linear-gradient(180deg,#1d9fbd,#176080);border-color:#6beaff}
+.hint{text-align:center;color:#8ea2ca;font-size:10px;line-height:1.35}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.item{border:1px solid #31466e;border-radius:12px;padding:10px;background:#0b1730;display:flex;flex-direction:column;gap:6px;min-width:0}
+.item .emoji{font-size:28px}.item strong{font-size:13px}.item small{font-size:11px;color:#a8bbdc;line-height:1.35}
+.item button{width:100%;padding:9px 5px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.coin{color:#ffd76b;font-weight:800}
+.level-list{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.level-btn{padding:12px 5px;min-height:70px}
+.level-btn small{display:block;color:#b8c8e5;font-size:10px;margin-top:3px}
+.bottom{display:flex;justify-content:space-between;align-items:center;color:#91a5cd;font-size:11px;padding:0 3px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#17375b;border:1px solid #65dff4;padding:10px 15px;border-radius:12px;font-size:13px;z-index:10;display:none;max-width:90%;text-align:center;box-shadow:0 5px 25px #0009}
+@media(min-height:800px){canvas{max-height:62vh;object-fit:contain}}
+</style>
+</head>
+<body>
+<main class="app">
+<header>
+ <div class="brand">✦ GALAXY ATTACK</div>
+ <div class="stats">МОНЕТЫ <b class="coin" id="coinsTop">0</b>　ОЧКИ <b id="scoreTop">0</b></div>
+</header>
+<nav>
+ <button class="active" data-tab="play">🚀 Игра</button>
+ <button data-tab="levels">🌌 Уровни</button>
+ <button data-tab="shop">🛒 Магазин</button>
+ <button data-tab="chest">🎁 Сундуки</button>
+</nav>
+
+<section class="panel active" id="play">
+ <div class="row" style="margin-bottom:8px"><strong id="stageName">Сектор 1: Голубая туманность</strong><span class="muted">❤ <b id="lives">3</b></span></div>
+ <div class="stage">
+  <canvas id="game" width="600" height="800" aria-label="Игровое поле Galaxy Attack"></canvas>
+  <div class="overlay" id="overlay">
+   <div style="font-size:48px">🚀</div><h1>GALAXY ATTACK</h1>
+   <p id="message">Пройди сектора, победи боссов, собирай монеты и открывай новые корабли!</p>
+   <button class="primary" id="start">НАЧАТЬ ▶</button>
+  </div>
+ </div>
+ <div class="controls" style="margin-top:8px">
+  <button id="left" aria-label="Влево">◀</button><button id="fire">✦ ОГОНЬ</button><button id="right" aria-label="Вправо">▶</button>
+ </div>
+ <div class="hint">Удерживай кнопки для движения и стрельбы · На компьютере: ← → и ПРОБЕЛ</div>
+</section>
+
+<section class="panel" id="levels">
+ <h2>Космическая карта</h2><p class="muted">В конце каждого этапа тебя ждёт босс. Побеждай, чтобы открыть следующий сектор.</p>
+ <div class="level-list" id="levelList"></div>
+</section>
+
+<section class="panel" id="shop">
+ <div class="row"><h2>Верфь кораблей</h2><span class="coin">🪙 <b id="coinsShop">0</b></span></div>
+ <p class="muted">Покупай корабли за монеты и выбирай свой любимый.</p>
+ <div class="grid" id="shipList"></div>
+ <h2 style="margin-top:16px">Улучшения</h2><div class="grid" id="upgradeList"></div>
+</section>
+
+<section class="panel" id="chest">
+ <div class="row"><h2>Космические сундуки</h2><span class="coin">🪙 <b id="coinsChest">0</b></span></div>
+ <div class="item" style="align-items:center;text-align:center;margin:10px 0">
+  <div style="font-size:65px">🎁</div><strong>Золотой контейнер</strong>
+  <small>Внутри случайная награда: монеты или бонус. Стоимость открытия — 100 монет.</small>
+  <button class="primary" id="openChest">ОТКРЫТЬ · 100 🪙</button>
+  <p id="chestResult" class="muted">Удачи, пилот!</p>
+ </div>
+</section>
+
+<div class="bottom"><span>РЕКОРД: <b id="best">0</b>　ЭТАП: <b id="stageNum">1</b></span><button id="share">Поделиться</button></div>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+(()=>{
+const tg=window.Telegram?.WebApp;if(tg){tg.ready();tg.expand();tg.disableVerticalSwipes?.()}
+const $=id=>document.getElementById(id),canvas=$('game'),ctx=canvas.getContext('2d'),W=600,H=800;
+const SAVE='galaxyAttackSaveV2';
+const shipData=[
+ {id:'starter',name:'Комета',emoji:'🚀',price:0,color:'#58e5ff',shot:'#7cf7ff',speed:6,rate:225,desc:'Стартовый сбалансированный корабль.'},
+ {id:'phoenix',name:'Феникс',emoji:'🔥',price:180,color:'#ff9b55',shot:'#ffd06a',speed:6.4,rate:210,desc:'Быстрее стреляет и маневрирует.'},
+ {id:'nebula',name:'Туманность',emoji:'💜',price:300,color:'#bb8cff',shot:'#e3a8ff',speed:6.1,rate:185,desc:'Мощные быстрые выстрелы.'},
+ {id:'frost',name:'Ледокол',emoji:'❄️',price:450,color:'#9eeeff',shot:'#b8ffff',speed:6.8,rate:225,desc:'Очень манёвренный корабль.'},
+ {id:'viper',name:'Гадюка',emoji:'🐍',price:650,color:'#8bff9a',shot:'#adffb7',speed:7,rate:175,desc:'Быстрый и скорострельный.'},
+ {id:'royal',name:'Галактический',emoji:'👑',price:950,color:'#ffe17a',shot:'#fff0a0',speed:6.7,rate:145,desc:'Редкий элитный корабль.'}
+];
+const sectors=[
+ {name:'Голубая туманность',bg1:'#17385c',bg2:'#080d20',boss:'Страж туманности',bossEmoji:'🛸',color:'#67dfff'},
+ {name:'Красный пояс',bg1:'#54243a',bg2:'#130a1b',boss:'Плазменный разрушитель',bossEmoji:'☄️',color:'#ff806f'},
+ {name:'Ледяная бездна',bg1:'#16465b',bg2:'#071321',boss:'Крио-левиафан',bossEmoji:'🐉',color:'#9af4ff'},
+ {name:'Изумрудный сектор',bg1:'#164b42',bg2:'#071711',boss:'Королева улья',bossEmoji:'👾',color:'#8bffae'},
+ {name:'Золотая галактика',bg1:'#57401d',bg2:'#171006',boss:'Император звёзд',bossEmoji:'🌟',color:'#ffe18a'},
+ {name:'Тёмный космос',bg1:'#33215a',bg2:'#080617',boss:'Повелитель пустоты',bossEmoji:'👁️',color:'#c7a2ff'}
+];
+const defaultSave={coins:0,best:0,unlocked:1,selected:'starter',owned:['starter'],upgrades:{rapid:0,shield:0,heart:0},selectedStage:1};
+let save;try{save={...defaultSave,...JSON.parse(localStorage.getItem(SAVE)||'{}')};save.upgrades={...defaultSave.upgrades,...(save.upgrades||{})}}catch{save={...defaultSave}}
+let score=0,lives=3,stage=1,level=1,raf=0,running=false,paused=false,last=0,spawn=0,lastShot=0,boss=null,bossShots=[],ship,shots=[],rocks=[],particles=[],stars=[],keys={};
+const currentShip=()=>shipData.find(s=>s.id===save.selected)||shipData[0];
+function persist(){localStorage.setItem(SAVE,JSON.stringify(save));ui()}
+function toast(t){$('toast').textContent=t;$('toast').style.display='block';clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').style.display='none',2100)}
+function ui(){
+ $('coinsTop').textContent=$('coinsShop').textContent=$('coinsChest').textContent=save.coins;
+ $('best').textContent=save.best;$('stageNum').textContent=stage;
+ $('stageName').textContent=`Сектор ${stage}: ${sectors[(stage-1)%sectors.length].name}`;
+ renderLevels();renderShop();
+}
+function tab(name){document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===name));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===name))}
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>tab(b.dataset.tab)));
+function renderLevels(){
+ $('levelList').innerHTML='';
+ for(let i=1;i<=12;i++){
+  const unlocked=i<=save.unlocked,sec=sectors[(i-1)%sectors.length];
+  const b=document.createElement('button');b.className='level-btn';b.disabled=!unlocked;
+  b.innerHTML=`${unlocked?'🌌':'🔒'} Этап ${i}<small>${'👾 БОСС · '+sec.name}</small>`;
+  b.addEventListener('click',()=>{stage=i;save.selectedStage=i;persist();tab('play');startGame()});$('levelList').appendChild(b);
+ }
+}
+function renderShop(){
+ $('shipList').innerHTML='';
+ shipData.forEach(s=>{
+  const owned=save.owned.includes(s.id),selected=save.selected===s.id;
+  const el=document.createElement('div');el.className='item';
+  el.innerHTML=`<div class="emoji">${s.emoji}</div><strong>${s.name}</strong><small>${s.desc}</small><small>Скорость ${s.speed.toFixed(1)} · Выстрел ${Math.round(1000/s.rate)}/с</small><button ${selected?'disabled':''}>${selected?'ВЫБРАН':owned?'ВЫБРАТЬ':`КУПИТЬ · ${s.price} 🪙`}</button>`;
+  el.querySelector('button').addEventListener('click',()=>{
+   if(owned){save.selected=s.id;persist();toast(`Выбран корабль «${s.name}»`)}
+   else if(save.coins>=s.price){save.coins-=s.price;save.owned.push(s.id);save.selected=s.id;persist();toast(`Корабль «${s.name}» куплен!`)}
+   else toast('Недостаточно монет!');
+  });$('shipList').appendChild(el);
+ });
+ const upgrades=[
+  {id:'rapid',name:'Скорострельность',emoji:'⚡',desc:'Стреляй чаще.',base:140,max:5},
+  {id:'shield',name:'Энергетический щит',emoji:'🛡️',desc:'Один дополнительный удар за уровень.',base:170,max:3},
+  {id:'heart',name:'Дополнительная жизнь',emoji:'❤️',desc:'Начинай этап с большим запасом жизней.',base:220,max:3}
+ ];
+ $('upgradeList').innerHTML='';
+ upgrades.forEach(u=>{
+  const n=save.upgrades[u.id],cost=u.base*(n+1),el=document.createElement('div');el.className='item';
+  el.innerHTML=`<div class="emoji">${u.emoji}</div><strong>${u.name} · ${n}/${u.max}</strong><small>${u.desc}</small><button ${n>=u.max?'disabled':''}>${n>=u.max?'МАКС. УРОВЕНЬ':`УЛУЧШИТЬ · ${cost} 🪙`}</button>`;
+  el.querySelector('button').addEventListener('click',()=>{if(n>=u.max)return;if(save.coins<cost){toast('Недостаточно монет!');return}save.coins-=cost;save.upgrades[u.id]++;persist();toast('Улучшение приобретено!')});$('upgradeList').appendChild(el);
+ });
+}
+function reset(){
+ score=0;lives=3+save.upgrades.heart;stage=Math.max(1,Math.min(save.selectedStage||1,save.unlocked));level=1;spawn=0;lastShot=0;boss=null;bossShots=[];
+ ship={x:W/2,y:H-95,shield:save.upgrades.shield};shots=[];rocks=[];particles=[];
+ stars=Array.from({length:125},()=>({x:Math.random()*W,y:Math.random()*H,z:Math.random()*2+0.5}));
+ ui();$('lives').textContent=lives;
+}
+function drawShip(){
+ const s=currentShip();ctx.save();ctx.translate(ship.x,ship.y);ctx.shadowColor=s.color;ctx.shadowBlur=22;
+ ctx.fillStyle=s.color;ctx.beginPath();ctx.moveTo(0,-34);ctx.lineTo(27,24);ctx.lineTo(0,14);ctx.lineTo(-27,24);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#f5fcff';ctx.beginPath();ctx.moveTo(0,-20);ctx.lineTo(9,13);ctx.lineTo(-9,13);ctx.fill();
+ ctx.fillStyle=s.shot;ctx.beginPath();ctx.ellipse(0,2,6,12,0,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#ffb34e';ctx.beginPath();ctx.moveTo(-9,23);ctx.lineTo(0,38+Math.random()*8);ctx.lineTo(9,23);ctx.fill();
+ if(ship.shield>0){ctx.strokeStyle='#8ffaff';ctx.lineWidth=3;ctx.globalAlpha=.6+.2*Math.sin(Date.now()/130);ctx.beginPath();ctx.arc(0,0,39,0,Math.PI*2);ctx.stroke()}
+ ctx.restore();
+}
+function asteroid(a){ctx.save();ctx.translate(a.x,a.y);ctx.rotate(a.rot);ctx.fillStyle=a.color;ctx.strokeStyle='#ffcf9c';ctx.lineWidth=2;ctx.beginPath();for(let i=0;i<9;i++){let ang=i*Math.PI*2/9,r=a.r*(.78+(i%3)*.1),x=Math.cos(ang)*r,y=Math.sin(ang)*r;i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.closePath();ctx.fill();ctx.stroke();ctx.restore()}
+function burst(x,y,color='#ffd28b'){for(let i=0;i<15;i++)particles.push({x,y,vx:(Math.random()-.5)*7,vy:(Math.random()-.5)*7,life:28,color})}
+function drawBoss(){
+ if(!boss)return;ctx.save();ctx.translate(boss.x,boss.y);ctx.shadowColor=boss.color;ctx.shadowBlur=25;
+ ctx.fillStyle=boss.color;ctx.strokeStyle='#fff';ctx.lineWidth=3;
+ ctx.beginPath();ctx.moveTo(0,-55);ctx.lineTo(90,-15);ctx.lineTo(65,45);ctx.lineTo(0,60);ctx.lineTo(-65,45);ctx.lineTo(-90,-15);ctx.closePath();ctx.fill();ctx.stroke();
+ ctx.fillStyle='#11152c';ctx.beginPath();ctx.ellipse(0,5,27,19,0,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(-10,3,6,0,7);ctx.arc(10,3,6,0,7);ctx.fill();ctx.restore();
+ ctx.fillStyle='#39283d';ctx.fillRect(90,22,420,13);ctx.fillStyle='#ff6c7d';ctx.fillRect(90,22,420*Math.max(0,boss.hp/boss.max),13);
+ ctx.strokeStyle='#fff';ctx.strokeRect(90,22,420,13);ctx.fillStyle='#fff';ctx.font='bold 16px system-ui';ctx.textAlign='center';ctx.fillText(boss.name,300,15);ctx.textAlign='left';
+}
+function spawnBoss(){const sec=sectors[(stage-1)%sectors.length];boss={x:W/2,y:145,dir:1,hp:22+stage*8,max:22+stage*8,color:sec.color,name:sec.boss,shotTimer:0};toast(`БОСС: ${sec.boss}!`);tg?.HapticFeedback?.notificationOccurred?.('warning')}
+function winBoss(){
+ burst(boss.x,boss.y,boss.color);boss=null;const reward=100+stage*25;save.coins+=reward;save.unlocked=Math.max(save.unlocked,stage+1);save.selectedStage=Math.min(12,stage+1);persist();
+ $('message').textContent=`Босс побеждён! Награда: ${reward} монет. Открыт этап ${Math.min(12,stage+1)}!`;
+ $('start').textContent='СЛЕДУЮЩИЙ ЭТАП ▶';running=false;$('overlay').style.display='flex';tg?.HapticFeedback?.notificationOccurred?.('success');
+}
+function finish(){
+ running=false;paused=false;cancelAnimationFrame(raf);save.best=Math.max(save.best,score);persist();
+ $('message').textContent=`Корабль потерян! Очки: ${score}. Собрано монет: ${Math.floor(score/20)}. Попробуй ещё раз!`;
+ $('start').textContent='ПОВТОРИТЬ ↻';$('overlay').style.display='flex';
+}
+function startGame(){
+ if(paused){paused=false;running=true;last=performance.now();$('overlay').style.display='none';raf=requestAnimationFrame(loop);return}
+ cancelAnimationFrame(raf);reset();running=true;last=performance.now();$('overlay').style.display='none';raf=requestAnimationFrame(loop);tg?.HapticFeedback?.impactOccurred?.('light');
+}
+function loop(now){
+ if(!running)return;const dt=Math.min((now-last)/16.67,2);last=now;
+ ctx.clearRect(0,0,W,H);const sec=sectors[(stage-1)%sectors.length],bg=ctx.createRadialGradient(W/2,150,20,W/2,350,700);bg.addColorStop(0,sec.bg1);bg.addColorStop(1,sec.bg2);ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+ stars.forEach(s=>{s.y+=s.z*dt*1.3;if(s.y>H){s.y=0;s.x=Math.random()*W}ctx.globalAlpha=.2+s.z*.3;ctx.fillStyle='#d5efff';ctx.fillRect(s.x,s.y,s.z*1.5,s.z*1.5)});ctx.globalAlpha=1;
+ const sd=currentShip();if(keys.left)ship.x-=sd.speed*dt;if(keys.right)ship.x+=sd.speed*dt;ship.x=Math.max(30,Math.min(W-30,ship.x));
+ if(keys.fire||keys.space){const rate=Math.max(75,sd.rate-save.upgrades.rapid*22);if(now-lastShot>rate){shots.push({x:ship.x,y:ship.y-27,color:sd.shot});lastShot=now}}
+ if(!boss){spawn+=dt;if(spawn>Math.max(11,38-stage*1.1)){spawn=0;const r=17+Math.random()*19;rocks.push({x:r+Math.random()*(W-2*r),y:-40,r,speed:2+Math.random()*1.8+stage*.18,rot:Math.random()*6,color:['#b17b66','#8c82a8','#c18d65'][Math.floor(Math.random()*3)]})}
+  if(score>0&&score%(Math.max(250,500-stage*15))<10&&rocks.length===0)spawnBoss();
+ }
+ shots.forEach(s=>{s.y-=12*dt;ctx.fillStyle=s.color;ctx.shadowColor=s.color;ctx.shadowBlur=13;ctx.fillRect(s.x-3,s.y,6,20)});ctx.shadowBlur=0;
+ rocks.forEach(a=>{a.y+=a.speed*dt;a.rot+=.012*dt;asteroid(a)});
+ for(let i=rocks.length-1;i>=0;i--){const a=rocks[i],hit=shots.findIndex(s=>Math.hypot(s.x-a.x,s.y-a.y)<a.r+8);if(hit>=0){shots.splice(hit,1);rocks.splice(i,1);burst(a.x,a.y);score+=10;save.coins+=1;localStorage.setItem(SAVE,JSON.stringify(save));ui();continue}
+  if(Math.hypot(ship.x-a.x,ship.y-a.y)<a.r+22){rocks.splice(i,1);burst(a.x,a.y);if(ship.shield>0)ship.shield--;else lives--; $('lives').textContent=lives;tg?.HapticFeedback?.notificationOccurred?.('warning');continue}
+  if(a.y>H+40)rocks.splice(i,1)
+ }
+ if(boss){
+  boss.x+=boss.dir*(1.8+stage*.08)*dt;if(boss.x>W-105||boss.x<105)boss.dir*=-1;boss.shotTimer+=dt;
+  if(boss.shotTimer>58){boss.shotTimer=0;bossShots.push({x:boss.x,y:boss.y+50,speed:4+stage*.15})}
+  for(let i=shots.length-1;i>=0;i--){if(Math.hypot(shots[i].x-boss.x,shots[i].y-boss.y)<82){shots.splice(i,1);boss.hp--;if(boss.hp<=0){winBoss();return}}}
+  drawBoss();
+ }
+ bossShots.forEach(b=>{b.y+=b.speed*dt;ctx.fillStyle='#ff6d8d';ctx.shadowColor='#ff5277';ctx.shadowBlur=12;ctx.beginPath();ctx.arc(b.x,b.y,8,0,7);ctx.fill()});ctx.shadowBlur=0;
+ for(let i=bossShots.length-1;i>=0;i--){let b=bossShots[i];if(Math.hypot(ship.x-b.x,ship.y-b.y)<28){bossShots.splice(i,1);if(ship.shield>0)ship.shield--;else lives--; $('lives').textContent=lives}else if(b.y>H+20)bossShots.splice(i,1)}
+ shots=shots.filter(s=>s.y>-25);
+ particles.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;ctx.globalAlpha=Math.max(0,p.life/28);ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,4,4)});ctx.globalAlpha=1;particles=particles.filter(p=>p.life>0);
+ drawShip();ctx.fillStyle='#d5e6ff';ctx.font='bold 16px system-ui';ctx.fillText('STAGE '+stage,18,30);
+ $('scoreTop').textContent=score;
+ if(lives<=0){finish();return}raf=requestAnimationFrame(loop)
+}
+function bind(id,key){const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();keys[key]=true;b.setPointerCapture(e.pointerId)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>keys[key]=false))}
+bind('left','left');bind('right','right');bind('fire','fire');
+window.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.key==='ArrowLeft')keys.left=true;if(e.key==='ArrowRight')keys.right=true;if(e.key===' ')keys.space=true});
+window.addEventListener('keyup',e=>{if(e.key==='ArrowLeft')keys.left=false;if(e.key==='ArrowRight')keys.right=false;if(e.key===' ')keys.space=false});
+$('start').addEventListener('click',()=>{if(boss===null&&$('start').textContent.startsWith('СЛЕДУЮЩИЙ')){stage=Math.min(12,stage+1);save.selectedStage=stage;persist()}keys={};startGame()});
+$('openChest').addEventListener('click',()=>{if(save.coins<100){toast('Нужно 100 монет для сундука!');return}save.coins-=100;const roll=Math.random();let reward;if(roll<.65){reward=60+Math.floor(Math.random()*91);save.coins+=reward;$('chestResult').textContent=`🎉 В сундуке ${reward} монет!`}else if(roll<.9){reward=35;save.coins+=reward;$('chestResult').textContent=`✨ Редкая находка: ${reward} монет!`}else{const unowned=shipData.filter(s=>!save.owned.includes(s.id)&&s.price>0);if(unowned.length){const got=unowned[Math.floor(Math.random()*unowned.length)];save.owned.push(got.id);$('chestResult').textContent=`🚀 Редкий корабль «${got.name}» теперь твой!`}else{reward=180;save.coins+=reward;$('chestResult').textContent='👑 Все корабли собраны! Бонус 180 монет.'}}persist();tg?.HapticFeedback?.notificationOccurred?.('success')});
+$('share').addEventListener('click',()=>{const t=`Я набрал ${score} очков в Galaxy Attack!`;if(tg?.openTelegramLink)tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent(location.href)+'&text='+encodeURIComponent(t));else if(navigator.share)navigator.share({title:'Galaxy Attack',text:t,url:location.href}).catch(()=>{});else toast(t)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&running){running=false;paused=true;$('message').textContent='Игра приостановлена. Нажми, чтобы продолжить.';$('start').textContent='ПРОДОЛЖИТЬ ▶';$('overlay').style.display='flex'}});
+reset();ui();
+})();
+</script>
+</body></html>
